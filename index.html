@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ThreadFlow | Deep Space Concurrency</title>
+    
+    <!-- Preload Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* =========================================
+           CORE DESIGN SYSTEM - SPACE THEME
+           ========================================= */
+        :root {
+            /* Palette - Deep Space */
+            --bg-deep: #000000;
+            --bg-surface: #0b0c15;
+            --bg-card: rgba(20, 20, 35, 0.4);
+            
+            --primary: #00f0ff;      /* Cyan Neon */
+            --primary-glow: rgba(0, 240, 255, 0.5);
+            --secondary: #7000ff;    /* Deep Violet */
+            --accent: #ff0055;       /* Nebula Pink */
+            
+            --text-main: #ffffff;
+            --text-muted: #8892b0;
+
+            /* Typography */
+            --font-ui: 'Inter', sans-serif;
+            --font-code: 'JetBrains Mono', monospace;
+
+            /* Effects */
+            --glass-border: 1px solid rgba(255, 255, 255, 0.1);
+            --glass-bg: rgba(10, 10, 20, 0.7);
+            --blur: blur(16px);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            font-family: var(--font-ui);
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-deep); }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+
+        .container { max-width: 1400px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 2; }
+        
+        /* Text Effects */
+        .gradient-text {
+            background: linear-gradient(135deg, #fff, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-size: 200% auto;
+            animation: shine 8s linear infinite;
+        }
+        @keyframes shine { to { background-position: 200% center; } }
+
+        /* Reveal Animation */
+        .reveal { opacity: 0; transform: translateY(30px); transition: all 0.8s cubic-bezier(0.5, 0, 0, 1); }
+        .reveal.active { opacity: 1; transform: translateY(0); }
+
+        /* =========================================
+           ENHANCED BUTTONS
+           ========================================= */
+        .btn {
+            padding: 14px 32px;
+            border-radius: 4px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            position: relative;
+            overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-family: var(--font-code);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            z-index: 1;
+        }
+
+        /* The "Starlight" Primary Button */
+        .btn-primary {
+            background: transparent;
+            color: #fff;
+            border: 1px solid var(--primary);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.1);
+        }
+        
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.2), transparent);
+            transition: 0.5s;
+            z-index: -1;
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 30px var(--primary-glow);
+            text-shadow: 0 0 8px rgba(255,255,255,0.8);
+            transform: translateY(-2px);
+        }
+        
+        .btn-primary:hover::before {
+            left: 100%;
+        }
+
+        /* The "Void" Secondary Button */
+        .btn-secondary {
+            background: rgba(255,255,255,0.05);
+            color: var(--text-muted);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            border-color: #fff;
+        }
+
+        /* Navigation Button */
+        .nav-btn {
+            padding: 8px 20px;
+            background: rgba(0, 240, 255, 0.1);
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            font-size: 0.8rem;
+            border-radius: 2px;
+        }
+        .nav-btn:hover {
+            background: var(--primary);
+            color: #000;
+            box-shadow: 0 0 20px var(--primary-glow);
+        }
+
+        /* =========================================
+           SECTIONS
+           ========================================= */
+        
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0; left: 0; width: 100%;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.5); /* More transparent for space feel */
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            padding: 20px 0;
+        }
+        .nav-inner { display: flex; justify-content: space-between; align-items: center; }
+        .logo { 
+            font-family: var(--font-code); 
+            font-weight: 700; 
+            font-size: 1.4rem; 
+            color: #fff; 
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+        }
+        .nav-links { display: flex; gap: 40px; }
+        .nav-links a { color: var(--text-muted); text-decoration: none; font-size: 0.9rem; transition: color 0.3s; position: relative; }
+        .nav-links a:hover { color: #fff; text-shadow: 0 0 8px #fff; }
+
+        /* Hero */
+        .hero {
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            padding-top: 80px;
+        }
+        #galaxy-canvas {
+            position: fixed; /* Fixed to allow scroll effect logic */
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 0;
+        }
+        .hero-content {
+            position: relative;
+            z-index: 2;
+            max-width: 900px;
+            pointer-events: none; /* Let clicks pass through to canvas if needed, but usually text needs interaction */
+        }
+        /* Enable pointer events for buttons specifically */
+        .hero-content * { pointer-events: auto; }
+
+        .tagline {
+            display: inline-block;
+            padding: 6px 16px;
+            background: rgba(0, 240, 255, 0.05);
+            color: var(--primary);
+            border-left: 3px solid var(--primary);
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 24px;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+        }
+        .hero h1 {
+            font-size: clamp(3rem, 6vw, 5.5rem);
+            line-height: 1.1;
+            margin-bottom: 24px;
+            font-weight: 800;
+        }
+        .hero p {
+            font-size: 1.2rem;
+            color: var(--text-muted);
+            margin-bottom: 40px;
+            max-width: 600px;
+            border-left: 1px solid rgba(255,255,255,0.1);
+            padding-left: 20px;
+        }
+
+        /* Simulator Section */
+        .simulator { padding: 100px 0; position: relative; z-index: 2; }
+        
+        .sim-interface {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 0; /* Seamless glass look */
+            height: 600px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: var(--glass-border);
+            border-radius: 4px;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        }
+
+        /* Sidebar Controls */
+        .sim-sidebar {
+            background: rgba(0,0,0,0.3);
+            padding: 24px;
+            border-right: var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .control-group { margin-bottom: 20px; }
+        .control-group label { display: block; color: var(--primary); font-size: 0.7rem; margin-bottom: 12px; font-family: var(--font-code); letter-spacing: 0.1em; text-transform: uppercase; }
+        
+        /* Stats Display */
+        .stat-box {
+            background: rgba(255,255,255,0.02);
+            padding: 15px;
+            margin-bottom: 10px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .stat-value { font-family: var(--font-code); font-size: 1.5rem; font-weight: 700; color: #fff; text-shadow: 0 0 10px var(--primary-glow); }
+        .stat-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; }
+
+        /* Canvas Area */
+        .sim-viewport {
+            position: relative;
+            background: rgba(0,0,0,0.8);
+            overflow: hidden;
+        }
+        #sim-canvas { width: 100%; height: 100%; display: block; }
+
+        /* Overlay UI on Canvas */
+        .sim-overlay {
+            position: absolute;
+            top: 20px; right: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        .status-pill {
+            padding: 6px 12px;
+            font-family: var(--font-code);
+            font-size: 0.75rem;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+        }
+
+        /* Features Grid */
+        .features { padding: 100px 0; position: relative; z-index: 2; }
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-top: 60px;
+        }
+        .card {
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.05);
+            padding: 32px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 2px; height: 100%;
+            background: var(--primary);
+            opacity: 0;
+            transition: 0.3s;
+        }
+        .card:hover {
+            background: rgba(255,255,255,0.05);
+            transform: translateY(-5px);
+        }
+        .card:hover::before { opacity: 1; }
+        
+        .icon-box {
+            width: 50px; height: 50px;
+            border: 1px solid var(--primary);
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 20px;
+            color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.1);
+        }
+        .card h3 { font-family: var(--font-code); margin-bottom: 15px; color: #fff; }
+
+        /* Code Block */
+        .code-section { padding: 100px 0; position: relative; z-index: 2; }
+        .code-window {
+            background: #050505;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+        .window-header {
+            background: #111;
+            padding: 12px 20px;
+            display: flex;
+            gap: 15px;
+            border-bottom: 1px solid #222;
+            font-family: var(--font-code);
+            font-size: 0.8rem;
+            color: #666;
+        }
+        
+        .code-content { padding: 30px; overflow-x: auto; font-size: 0.9rem; color: #ccc; line-height: 1.7; font-family: var(--font-code); }
+        .c-kw { color: #ff79c6; }
+        .c-fn { color: #8be9fd; }
+        .c-str { color: #f1fa8c; }
+        .c-com { color: #6272a4; }
+        .c-ty { color: #bd93f9; }
+
+        footer {
+            padding: 60px 0;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            font-family: var(--font-code);
+            position: relative; z-index: 2;
+        }
+
+        @media (max-width: 900px) {
+            .sim-interface { grid-template-columns: 1fr; height: auto; }
+            .sim-viewport { height: 400px; }
+            .hero h1 { font-size: 3rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation -->
+    <nav>
+        <div class="container nav-inner">
+            <div class="logo">ThreadFlow</div>
+            <div class="nav-links">
+                <a href="#simulator">SIMULATION</a>
+                <a href="#features">MODULES</a>
+                <a href="#docs">SOURCE</a>
+            </div>
+            <a href="https://github.com" target="_blank" class="btn nav-btn">ACCESS REPO</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <canvas id="galaxy-canvas"></canvas>
+        <div class="container hero-content reveal active">
+            <span class="tagline">System Status: Online</span>
+            <h1>Scalable Thread<br><span class="gradient-text">Management Library</span></h1>
+            <p>A zero-overhead, lock-free concurrency engine designed for the next generation of high-frequency computing. Harness the full power of your hardware.</p>
+            <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                <a href="#simulator" class="btn btn-primary">Initialize Simulator</a>
+                <a href="#docs" class="btn btn-secondary">Read Whitepaper</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Simulator Section -->
+    <section id="simulator" class="simulator">
+        <div class="container">
+            <div class="section-header reveal" style="margin-bottom: 40px;">
+                <h2 style="font-size: 2rem; font-family: var(--font-code);">THREAD MANAGER V2.0</h2>
+                <p style="color: var(--text-muted);">Real-time visualization of work-stealing algorithms.</p>
+            </div>
+
+            <div class="sim-interface reveal">
+                <!-- Sidebar -->
+                <div class="sim-sidebar">
+                    <div class="control-group">
+                        <label>INJECTION CONTROL</label>
+                        <button class="btn btn-secondary" style="width: 100%; justify-content: center; font-size: 0.8rem; padding: 10px;" onclick="simulator.addTasks(1)">+ SINGLE TASK</button>
+                        <button class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center; font-size: 0.8rem; padding: 10px;" onclick="simulator.addTasks(20)">+ BURST INJECTION</button>
+                    </div>
+
+                    <div style="margin-top: auto;">
+                        <div class="stat-box">
+                            <div class="stat-value" id="active-threads-disp">0 / 4</div>
+                            <div class="stat-label">ACTIVE CORES</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value" id="queue-size-disp">0</div>
+                            <div class="stat-label">QUEUE DEPTH</div>
+                        </div>
+                        <div class="stat-box" style="border-left: 2px solid var(--primary);">
+                            <div class="stat-value" id="throughput-disp">0</div>
+                            <div class="stat-label">TASKS / SEC</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Canvas Viewport -->
+                <div class="sim-viewport">
+                    <canvas id="sim-canvas"></canvas>
+                    <div class="sim-overlay">
+                        <div class="status-pill">MAIN_LOOP: RUNNING</div>
+                        <div class="status-pill">RENDER: GPU_ACCEL</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="features">
+        <div class="container">
+            <div class="reveal">
+                <h2 style="font-family: var(--font-code);">CORE_ARCHITECTURES</h2>
+            </div>
+            <div class="features-grid">
+                <!-- Feature 1 -->
+                <div class="card reveal" style="transition-delay: 100ms;">
+                    <div class="icon-box">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+                    </div>
+                    <h3>ZERO-COPY EXECUTION</h3>
+                    <p style="color: var(--text-muted)">Utilizes r-value references and move semantics to pass tasks into the queue without memory allocation overhead.</p>
+                </div>
+                <!-- Feature 2 -->
+                <div class="card reveal" style="transition-delay: 200ms;">
+                    <div class="icon-box">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                    </div>
+                    <h3>RACE-FREE MUTEX</h3>
+                    <p style="color: var(--text-muted)">Implements a custom spinlock for short tasks and a condition variable for long-wait states to minimize context switching.</p>
+                </div>
+                <!-- Feature 3 -->
+                <div class="card reveal" style="transition-delay: 300ms;">
+                    <div class="icon-box">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7v10c0 2.21 3.58 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.58 4 8 4s8-1.79 8-4M4 7c0-2.21 3.58-4 8-4s8 1.79 8 4m0 5c0 2.21-3.58 4-8 4s-8-1.79-8-4"></path></svg>
+                    </div>
+                    <h3>CACHE LOCALITY</h3>
+                    <p style="color: var(--text-muted)">Thread-local storage ensures that workers access memory closest to their physical core, reducing L3 cache misses.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Code Documentation -->
+    <section id="docs" class="code-section">
+        <div class="container">
+            <div class="code-window reveal">
+                <div class="window-header">
+                    <span>root@threadflow:~/src/core</span>
+                    <span style="color: var(--text-muted)">ThreadPool.cpp</span>
+                </div>
+                <div class="code-content">
+<pre>
+<span class="c-ty">template</span> &lt;<span class="c-ty">typename</span> F, <span class="c-ty">typename</span>... Args&gt;
+<span class="c-kw">auto</span> <span class="c-fn">enqueue</span>(F&& f, Args&&... args) 
+    -> <span class="c-ty">std</span>::<span class="c-ty">future</span>&lt;<span class="c-ty">typename</span> <span class="c-ty">std</span>::<span class="c-ty">result_of</span>&lt;F(Args...)&gt;::type&gt; 
+{
+    <span class="c-kw">using</span> return_type = <span class="c-ty">typename</span> <span class="c-ty">std</span>::<span class="c-ty">result_of</span>&lt;F(Args...)&gt;::type;
+
+    <span class="c-com">// Pack task into a shared pointer for memory safety</span>
+    <span class="c-kw">auto</span> task = <span class="c-ty">std</span>::<span class="c-ty">make_shared</span>&lt; <span class="c-ty">std</span>::<span class="c-ty">packaged_task</span>&lt;return_type()&gt; &gt;(
+        <span class="c-ty">std</span>::<span class="c-ty">bind</span>(<span class="c-ty">std</span>::<span class="c-ty">forward</span>&lt;F&gt;(f), <span class="c-ty">std</span>::<span class="c-ty">forward</span>&lt;Args&gt;(args)...)
+    );
+        
+    <span class="c-ty">std</span>::<span class="c-ty">future</span>&lt;return_type&gt; res = task-><span class="c-fn">get_future</span>();
+    {
+        <span class="c-ty">std</span>::<span class="c-ty">unique_lock</span>&lt;<span class="c-ty">std</span>::<span class="c-ty">mutex</span>&gt; <span class="c-fn">lock</span>(queue_mutex);
+
+        <span class="c-com">// Stop enqueueing if pool is stopped</span>
+        <span class="c-kw">if</span>(stop) <span class="c-kw">throw</span> <span class="c-ty">std</span>::<span class="c-ty">runtime_error</span>(<span class="c-str">"enqueue on stopped ThreadPool"</span>);
+
+        tasks.<span class="c-fn">emplace</span>([task](){ (*task)(); });
+    }
+    condition.<span class="c-fn">notify_one</span>();
+    <span class="c-kw">return</span> res;
+}
+</pre>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <p>THREADFLOW v2.0 // EST. 2024</p>
+            <p style="opacity: 0.5;">OPTIMIZED FOR NEURAL INTERFACES</p>
+        </div>
+    </footer>
+
+    <!-- LOGIC SCRIPT -->
+    <script>
+        /**
+         * ANIMATION CONTROLLER
+         */
+        const observerOptions = { threshold: 0.1, rootMargin: "0px 0px -50px 0px" };
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+        /**
+         * GALAXY ENGINE (Mouse + Scroll Reactive Nebula)
+         */
+        class GalaxyEngine {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.stars = [];
+                this.clouds = [];
+                this.mouse = { x: window.innerWidth/2, y: window.innerHeight/2 };
+                this.scrollY = 0;
+                
+                this.resize();
+                this.initSpace();
+                
+                window.addEventListener('resize', () => { this.resize(); this.initSpace(); });
+                window.addEventListener('mousemove', (e) => {
+                    this.mouse.x = e.clientX;
+                    this.mouse.y = e.clientY;
+                });
+                window.addEventListener('scroll', () => {
+                    this.scrollY = window.scrollY;
+                });
+                
+                this.animate();
+            }
+
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            }
+
+            initSpace() {
+                this.stars = [];
+                this.clouds = [];
+                
+                // Initialize Stars
+                const count = 1000;
+                for(let i=0; i<count; i++) {
+                    this.stars.push({
+                        x: Math.random() * this.canvas.width,
+                        y: Math.random() * this.canvas.height,
+                        z: Math.random() * 2,
+                        size: Math.random() * 1.5,
+                        opacity: Math.random(),
+                        vel: (Math.random() * 0.5) + 0.1
+                    });
+                }
+
+                // Initialize Nebula Clouds (Mimicking the image)
+                // Colors: Purple, Pink, Deep Blue, Orange-ish Gold
+                const cloudColors = [
+                    { r: 112, g: 0, b: 255 },  // Purple
+                    { r: 255, g: 0, b: 85 },   // Pink
+                    { r: 0, g: 240, b: 255 },  // Cyan
+                    { r: 255, g: 170, b: 0 }   // Gold
+                ];
+
+                for(let i=0; i<15; i++) {
+                    const color = cloudColors[Math.floor(Math.random() * cloudColors.length)];
+                    this.clouds.push({
+                        x: Math.random() * this.canvas.width,
+                        y: Math.random() * this.canvas.height,
+                        radius: 200 + Math.random() * 400,
+                        color: `rgba(${color.r}, ${color.g}, ${color.b}, 0.15)`,
+                        depth: 0.2 + Math.random() * 0.3 // How much it moves
+                    });
+                }
+            }
+
+            animate() {
+                this.ctx.fillStyle = '#000000';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+                const cx = this.canvas.width / 2;
+                const cy = this.canvas.height / 2;
+                
+                // Parallax Inputs
+                const mouseOffsetX = (this.mouse.x - cx) * 0.05;
+                const mouseOffsetY = (this.mouse.y - cy) * 0.05;
+                const scrollOffset = this.scrollY * 0.5; // Scroll speed factor
+
+                // 1. Draw Nebula Clouds
+                this.clouds.forEach(cloud => {
+                    // Clouds move slightly with mouse and UP with scroll
+                    const px = cloud.x + (mouseOffsetX * cloud.depth);
+                    const py = cloud.y + (mouseOffsetY * cloud.depth) - (scrollOffset * cloud.depth * 0.5);
+
+                    // Loop vertical position for infinite scroll feel
+                    const loopedY = (py % (this.canvas.height + 800));
+                    const finalY = loopedY < -400 ? loopedY + this.canvas.height + 800 : loopedY;
+
+                    const grad = this.ctx.createRadialGradient(px, finalY, 0, px, finalY, cloud.radius);
+                    grad.addColorStop(0, cloud.color);
+                    grad.addColorStop(1, 'rgba(0,0,0,0)');
+                    
+                    this.ctx.fillStyle = grad;
+                    this.ctx.beginPath();
+                    this.ctx.arc(px, finalY, cloud.radius, 0, Math.PI*2);
+                    this.ctx.fill();
+                });
+
+                // 2. Draw Stars
+                this.stars.forEach(star => {
+                    // Update star position (gentle drift)
+                    star.x -= star.vel * 0.2; 
+                    if(star.x < 0) star.x = this.canvas.width;
+
+                    // Parallax
+                    const parX = mouseOffsetX * star.z;
+                    const parY = (mouseOffsetY * star.z) - (scrollOffset * star.z);
+
+                    // Loop vertical for stars too
+                    let renderY = (star.y + parY) % this.canvas.height;
+                    if(renderY < 0) renderY += this.canvas.height;
+
+                    // Draw Star
+                    this.ctx.beginPath();
+                    this.ctx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`;
+                    if(Math.random() > 0.995) this.ctx.fillStyle = `rgba(0, 240, 255, 1)`; // Twinkle
+
+                    this.ctx.arc(star.x + parX, renderY, star.size, 0, Math.PI*2);
+                    this.ctx.fill();
+                });
+
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        new GalaxyEngine('galaxy-canvas');
+
+        /**
+         * SIMULATOR LOGIC (Same high-performance core)
+         */
+        class ThreadSimulator {
+            constructor() {
+                this.canvas = document.getElementById('sim-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.width = 0;
+                this.height = 0;
+                this.threads = [];
+                this.queue = [];
+                this.activeTasks = [];
+                this.completedCount = 0;
+                this.startTime = Date.now();
+                this.threadCount = 4;
+                this.coreRadius = 30;
+                
+                this.resize();
+                this.initThreads();
+                this.loop();
+
+                window.addEventListener('resize', () => this.resize());
+            }
+
+            resize() {
+                const parent = this.canvas.parentElement;
+                this.width = parent.clientWidth;
+                this.height = parent.clientHeight;
+                this.canvas.width = this.width;
+                this.canvas.height = this.height;
+                this.initThreads();
+            }
+
+            initThreads() {
+                this.threads = [];
+                const spacing = this.height / (this.threadCount + 1);
+                for(let i=0; i<this.threadCount; i++) {
+                    this.threads.push({
+                        id: i,
+                        x: this.width - 100,
+                        y: spacing * (i + 1),
+                        busy: false,
+                        progress: 0,
+                        pulse: 0
+                    });
+                }
+            }
+
+            addTasks(count) {
+                for(let i=0; i<count; i++) {
+                    this.queue.push({
+                        id: Math.random().toString(36).substr(2, 5),
+                        color: Math.random() > 0.5 ? '#00f0ff' : '#7000ff', // Cyan or Violet
+                        duration: 100 + Math.random() * 200
+                    });
+                }
+                this.updateStats();
+            }
+
+            updateStats() {
+                document.getElementById('queue-size-disp').innerText = this.queue.length;
+                const active = this.threads.filter(t => t.busy).length;
+                document.getElementById('active-threads-disp').innerText = `${active} / ${this.threadCount}`;
+                
+                const elapsed = (Date.now() - this.startTime) / 1000;
+                const throughput = elapsed > 0 ? (this.completedCount / elapsed).toFixed(1) : 0;
+                document.getElementById('throughput-disp').innerText = throughput;
+            }
+
+            loop() {
+                // Clear with slight trail
+                this.ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                this.ctx.fillRect(0, 0, this.width, this.height);
+
+                // Draw Threads (Sci-Fi Cores)
+                this.threads.forEach(thread => {
+                    this.ctx.beginPath();
+                    this.ctx.arc(thread.x, thread.y, this.coreRadius, 0, Math.PI*2);
+                    this.ctx.fillStyle = '#111';
+                    this.ctx.fill();
+                    this.ctx.strokeStyle = thread.busy ? '#00f0ff' : '#333';
+                    this.ctx.lineWidth = 2;
+                    this.ctx.stroke();
+
+                    // Text
+                    this.ctx.fillStyle = '#fff';
+                    this.ctx.font = '12px JetBrains Mono';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.textBaseline = 'middle';
+                    this.ctx.fillText(`CORE_${thread.id}`, thread.x, thread.y);
+
+                    if(thread.busy) {
+                        thread.pulse += 0.2;
+                        this.ctx.beginPath();
+                        this.ctx.arc(thread.x, thread.y, this.coreRadius + Math.sin(thread.pulse)*5, 0, Math.PI*2);
+                        this.ctx.strokeStyle = `rgba(0, 240, 255, ${0.5 - Math.sin(thread.pulse)*0.3})`;
+                        this.ctx.stroke();
+
+                        // Progress ring
+                        const endAngle = -Math.PI/2 + (Math.PI*2 * thread.progress);
+                        this.ctx.beginPath();
+                        this.ctx.arc(thread.x, thread.y, this.coreRadius + 8, -Math.PI/2, endAngle);
+                        this.ctx.strokeStyle = '#00f0ff';
+                        this.ctx.stroke();
+                    }
+                });
+
+                // Task Logic
+                const idleThreads = this.threads.filter(t => !t.busy);
+                if(this.queue.length > 0 && idleThreads.length > 0) {
+                    const task = this.queue.shift();
+                    const thread = idleThreads[0];
+                    this.activeTasks.push({
+                        taskData: task,
+                        targetThread: thread,
+                        x: 50, y: this.height / 2,
+                        vx: 0, vy: 0,
+                        state: 'traveling'
+                    });
+                    thread.busy = true;
+                    this.updateStats();
+                }
+
+                // Update Tasks
+                for(let i = this.activeTasks.length - 1; i >= 0; i--) {
+                    const p = this.activeTasks[i];
+                    if(p.state === 'traveling') {
+                        const dx = p.targetThread.x - p.x;
+                        const dy = p.targetThread.y - p.y;
+                        const dist = Math.hypot(dx, dy);
+
+                        if(dist < 5) {
+                            p.state = 'processing';
+                            p.targetThread.totalDuration = p.taskData.duration;
+                            p.targetThread.currentDuration = 0;
+                        } else {
+                            p.x += dx * 0.15; // Faster travel
+                            p.y += dy * 0.15;
+                            
+                            this.ctx.fillStyle = p.taskData.color;
+                            this.ctx.beginPath();
+                            this.ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
+                            this.ctx.fill();
+                            // Glow
+                            this.ctx.shadowBlur = 15;
+                            this.ctx.shadowColor = p.taskData.color;
+                            this.ctx.fill();
+                            this.ctx.shadowBlur = 0;
+                        }
+                    } else if (p.state === 'processing') {
+                        p.targetThread.currentDuration++;
+                        p.targetThread.progress = p.targetThread.currentDuration / p.targetThread.totalDuration;
+                        if(p.targetThread.currentDuration >= p.targetThread.totalDuration) {
+                            p.targetThread.busy = false;
+                            p.targetThread.progress = 0;
+                            this.completedCount++;
+                            this.activeTasks.splice(i, 1);
+                            this.updateStats();
+                        }
+                    }
+                }
+
+                // Draw Queue
+                this.ctx.strokeStyle = '#333';
+                this.ctx.strokeRect(20, this.height/2 - 30, 60, 60);
+                if(this.queue.length > 0) {
+                    this.ctx.fillStyle = '#00f0ff';
+                    this.ctx.globalAlpha = 0.8;
+                    this.ctx.fillRect(25, this.height/2 - 25, 50, 50);
+                    this.ctx.globalAlpha = 1.0;
+                    this.ctx.fillStyle = '#000';
+                    this.ctx.fillText(this.queue.length, 50, this.height/2);
+                }
+
+                requestAnimationFrame(() => this.loop());
+            }
+        }
+
+        const simulator = new ThreadSimulator();
+
+    </script>
+</body>
+</html>
